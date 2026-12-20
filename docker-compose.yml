@@ -1,0 +1,63 @@
+# WordPress + MySQL + phpMyAdmin (Ficha 6, parte C)
+#   WordPress   -> http://localhost        (wp-admin em http://localhost/wp-admin/)
+#   phpMyAdmin  -> http://localhost:8081   (utilizador root, password MYSQL_ROOT_PASSWORD do .env)
+#
+# Arranque:  docker compose up -d
+# Paragem:   docker compose down        (os dados ficam nos volumes)
+
+services:
+  db:
+    image: mysql:8.0
+    container_name: wp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - db_data:/var/lib/mysql
+      # Na primeira criação da base de dados, importa o backup (se existir)
+      - ./db:/docker-entrypoint-initdb.d
+    networks:
+      - wpnet
+
+  wordpress:
+    image: wordpress:latest
+    container_name: wp-wordpress
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "80:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE}
+      WORDPRESS_DB_USER: ${MYSQL_USER}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - wp_data:/var/www/html
+      - ./wp-content:/var/www/html/wp-content
+    networks:
+      - wpnet
+
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: wp-phpmyadmin
+    restart: unless-stopped
+    depends_on:
+      - db
+    ports:
+      - "8081:80"
+    environment:
+      PMA_HOST: db
+      PMA_PORT: 3306
+    networks:
+      - wpnet
+
+volumes:
+  db_data:
+  wp_data:
+
+networks:
+  wpnet:
